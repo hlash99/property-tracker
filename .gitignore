@@ -3,3 +3,8 @@ cache/
 __pycache__/
 *.pyc
 .venv/
+# plain copies of the encrypted *.enc.json files (scripts/vault.py)
+/data.json
+/config.json
+*.json.tmp
+__pycache__/

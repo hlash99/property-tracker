@@ -12,6 +12,7 @@ done
 [ -n "$PY" ] || { echo "no working python3"; exit 1; }
 GIT=/usr/bin/git
 $GIT pull -q --rebase --autostash origin main || { $GIT rebase --abort 2>/dev/null; exit 1; }
+"$PY" scripts/vault.py open || exit 1   # config.json is kept encrypted; the key is ~/.hubdash/dash_key
 "$PY" scripts/ine_seed.py || exit 1
 if [ -n "$($GIT status --porcelain -- seed/ine.json)" ]; then
   $GIT add seed/ine.json

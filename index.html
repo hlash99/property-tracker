@@ -160,6 +160,7 @@
 </style>
 </head>
 <body>
+<script src="/gate.js"></script>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 <header class="top">
   <div class="crumb"><a href="https://hlash99.github.io/">&larr; hlash99 dashboard</a></div>
@@ -532,14 +533,14 @@ document.querySelectorAll(".seg").forEach(s=>s.addEventListener("click",e=>{cons
   state[s.dataset.k]=b.dataset.v; try{localStorage.setItem("pt_state",JSON.stringify(state));}catch(e){} renderAll();}));
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>D&&renderAll());
 
-fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{
+dash.json("data.enc.json").then(d=>{
   D=d;
   $("#props").innerHTML=D.properties.map(propHTML).join("");
   const bad=Object.entries(D.status||{}).filter(([k,v])=>/FAIL/.test(v)&&!/cache/.test(v));
   $("#updated").innerHTML="updated "+new Date(D.updated.replace("Z",":00Z")).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})
     +(bad.length?` · <span class="warn" title="${esc(bad.map(x=>x.join(": ")).join("\n"))}">${bad.length} source(s) failed, showing last good</span>`:"");
   watchBoxes(); renderMethod(); renderAll();
-}).catch(e=>{$("#updated").textContent="failed to load data.json";console.error(e);});
+}).catch(e=>{$("#updated").textContent="failed to load the data";console.error(e);});
 </script>
 </body>
 </html>
