@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#070d17">
 <meta name="color-scheme" content="dark">
 <title>Property Tracker</title>
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="88">🏠</text></svg>'>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="description" content="Home value estimates from nearby sales, refreshed twice a week.">
 <style>
   /* dark-only dashboard palette (dazzle pass, sky-blue accent). Colours read by Chart.js stay plain hex. */
   :root{
@@ -165,7 +168,7 @@
 </header>
 <div class="wrap">
   <h2>What the three properties are worth, from real sales</h2>
-  <p class="sub">Each US home is valued by a local price model fitted to ~10 years of actual <b>sold</b> comps around it (not Zestimate or Redfin Estimate), pinned to its own purchase price and appraisal. Lisbon uses Statistics Portugal's official prices of homes actually sold in the parish. Every chart starts on the purchase date. Refreshed twice a week on GitHub's servers.</p>
+  <details class="sub"><summary style="cursor:pointer">Estimates from nearby sold homes, refreshed twice a week. How?</summary>Each US home is valued by a local price model fitted to ~10 years of actual <b>sold</b> comps around it (not Zestimate or Redfin Estimate), pinned to its own purchase price and appraisal. Lisbon uses Statistics Portugal's official prices of homes actually sold in the parish. Every chart starts on the purchase date.</details>
 
   <div class="controls" id="controls">
     <div class="seg" data-k="basis"><button data-v="nominal">Nominal</button><button data-v="real" class="on">Inflation-adjusted</button></div>
@@ -361,7 +364,7 @@ function renderKPIs(){
       bt=`<div class="x">${esc(state.bench)} same dates: ${metricText(rb)} → home ${diff>=0?"beat":"lagged"} it by <b class="${diff>=0?"up":"dn"}">${Math.abs(diff).toFixed(1)}${state.metric==="cagr"?" pts/yr":" pts"}</b></div>`; }
     const xs=[]; (p.checks||[]).forEach(k=>xs.push(`${esc(k.label.replace(/ \(.*/,""))} ${money(conv(p,k.value,k.date.slice(0,7)),c)}`));
     if(p.realtor_estimate) xs.push(`realtor.com ${money(conv(p,p.realtor_estimate,mEnd),c)}`);
-    const since=state.range==="all"?"since purchase "+mlabel(ts(S.m[0])):"last "+state.range+" yr";
+    const since=state.range==="all"?"since purchase "+mlabel(ts(S.m[0])):(+state.range===1?"last year":"last "+state.range+" yr");
     const chg=runChange(p);
     out.push(`<div class="kpi" style="--kc:var(${COLOR[i]})"><div class="l"><i style="background:var(${COLOR[i]})"></i>${esc(p.icon)} ${esc(p.name)}</div>
       <div class="v">${money(v,c)}${p.ccy==="EUR"?` <span class="alt">${money(eurVal(S.v[n],mEnd),"EUR")}</span>`:""}</div><div class="r">80% range ${money(lo,c)} – ${money(hi,c)}</div>
@@ -372,10 +375,15 @@ function renderKPIs(){
   // portfolio card (USD)
   const nowParts=D.properties.map(p=>{const S=p.series,n=S.m.length-1;return realUSD(toUSD(p,S.v[n],S.m[n]),S.m[n]);});
   const now=nowParts.reduce((a,b)=>a+b,0);
+  // change over the chosen period, the same window each property card uses
+  const was=D.properties.map(p=>{const S=p.series,m0=windowStart(p);return realUSD(toUSD(p,S.v[S.m.indexOf(m0)],m0),m0);}).reduce((a,b)=>a+b,0);
+  const starts=[...new Set(D.properties.map(windowStart))], allEnd=D.properties[0].series.m.slice(-1)[0];
+  const rr=state.range!=="all"&&starts.length===1?ret(was,now,starts[0],allEnd):null;
   const cost=D.properties.map(p=>realUSD(toUSD(p,p.purchase.price,p.series.m[0]),p.series.m[0])).reduce((a,b)=>a+b,0);
   out.unshift(`<div class="kpi hero"><div class="l">All three · USD${state.basis==="real"?" · today's dollars":""}</div>
     <div class="v">${money(now,"USD")}</div><div class="mix" title="Share of the combined value">${nowParts.map((v,i)=>`<i style="width:${(100*v/now).toFixed(2)}%;background:var(${COLOR[i]});color:var(${COLOR[i]})"></i>`).join("")}</div><div class="r">paid ${money(cost,"USD")}${state.basis==="real"?" (in today's dollars)":""}</div>
-    <div class="g ${now>=cost?"up":"dn"}">${pct((now/cost-1)*100,0)} on purchase prices</div>
+    ${state.range==="all"?`<div class="g ${now>=cost?"up":"dn"}">${pct((now/cost-1)*100,0)} on purchase prices</div>`
+      :`<div class="g ${now>=was?"up":"dn"}">${rr?metricText(rr):pct((now/was-1)*100,0)} <span class="r" style="font-weight:400">${+state.range===1?"last year":"last "+state.range+" yr"}${rr?"":" (or since purchase, if later)"}</span></div>`}
     <div class="x">${state.basis==="real"?"Inflation-adjusted: US CPI for $, Portugal HICP for €.":"Nominal dollars/euros."}</div></div>`);
   $("#kpis").innerHTML=out.join("");
   document.querySelectorAll("#kpis .kpi").forEach((k,i)=>{ countNode(k.querySelector(".v").firstChild,"v"+i); const g=k.querySelector(".g"); if(g) countNode(g.firstChild,"g"+i); });
