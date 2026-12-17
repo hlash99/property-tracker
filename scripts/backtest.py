@@ -60,7 +60,8 @@ def holdout(d, feats, zq, w, n_q=8, min_train=150, min_test=3, score_w=None, **f
 
 
 def repeat_sales(d, keys, sigma, half_life, min_gap_m=12):
-    """d needs 'res' (model residual), 'date'. keys: address key per row."""
+    """d needs 'res_loo' (leave-one-out model residual: the raw one is flattered by the sale having
+    been in the fit), 'date'. keys: address key per row."""
     t = d.assign(k=keys.values).sort_values("date")
     r1, r2, gap = [], [], []
     for _, g in t.groupby("k"):
@@ -71,7 +72,7 @@ def repeat_sales(d, keys, sigma, half_life, min_gap_m=12):
             mths = (g.date[i + 1] - g.date[i]).days / 30.44
             same = not (g.sqft[i] > 0 and g.sqft[i + 1] > 0) or abs(math.log(g.sqft[i + 1] / g.sqft[i])) < 0.03
             if mths >= min_gap_m and same:                          # same size = same unit (condo addresses can lack one)
-                r1.append(g.res[i]); r2.append(g.res[i + 1]); gap.append(mths)   # noqa: E702
+                r1.append(g.res_loo[i]); r2.append(g.res_loo[i + 1]); gap.append(mths)   # noqa: E702
     if len(r1) < 15:
         return {"n": len(r1)}
     r1, r2, gap = map(np.array, (r1, r2, gap))

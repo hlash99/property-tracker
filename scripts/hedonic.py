@@ -68,7 +68,10 @@ def fit(df, feats, zq, w, lam=60.0, ridge=1.0, iters=4):
     sigma = math.sqrt(float(np.sum(wr * res ** 2) / np.sum(wr)))
     cov = sigma ** 2 * np.linalg.pinv(M.T @ M)
     n_q = pd.Series(Qm.sum(0), index=qs)
-    return dict(beta=theta[:k], tau=pd.Series(theta[k:], index=qs), mu=mu, sd=sd, feats=feats,
+    # leave-one-out residual: what the miss would be had this sale not been in its own fit
+    lev = np.clip(wr * np.einsum("ij,jk,ik->i", A, np.linalg.pinv(M.T @ M), A), 0.0, 0.95)
+    res_loo = res / (1 - lev)
+    return dict(res_loo=res_loo, beta=theta[:k], tau=pd.Series(theta[k:], index=qs), mu=mu, sd=sd, feats=feats,
                 sigma=sigma, cov=cov, k=k, n=n, n_q=n_q, res=res, wr=wr)
 
 
@@ -82,6 +85,14 @@ def predict(m, x, q):
     row = np.concatenate([v, np.zeros(len(m["tau"]))])
     row[m["k"] + list(m["tau"].index).index(q)] = 1
     return float(v @ m["beta"] + m["tau"][q]), math.sqrt(max(float(row @ m["cov"] @ row), 0.0))
+
+
+def predict_mix(m, x, wq):
+    """Like predict(), for a date between quarters: wq = one weight per quarter, summing to 1.
+    The error uses the same blend, so two partly independent quarters average out."""
+    v = xs(m, x)
+    row = np.concatenate([v, np.asarray(wq, float)])
+    return float(row @ np.concatenate([m["beta"], m["tau"].to_numpy()])), math.sqrt(max(float(row @ m["cov"] @ row), 0.0))
 
 
 def coef(m, f):

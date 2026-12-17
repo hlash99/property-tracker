@@ -343,6 +343,7 @@ def value_us(pcfg, subj, half_life, zl):
     m = H.fit(d, feats, zq, w)
     log(f"  {key}: model n={m['n']} sigma={m['sigma']:.3f}")
     d["res"] = m["res"]
+    d["res_loo"] = m["res_loo"]
     bt = {}
     try:                                                           # honesty checks; never allowed to break a refresh
         bt["holdout"] = B.holdout(d, feats, zq, w)
@@ -380,14 +381,12 @@ def value_us(pcfg, subj, half_life, zl):
     months = month_range(start, now_m)
     qmid = np.array([(q.asfreq("M", "s") + 1).ordinal for q in m["tau"].index])
     mo = np.array([pd.Period(x, "M").ordinal for x in months])
-    tau_m = np.interp(mo, qmid, m["tau"].to_numpy())
+    mix = np.column_stack([np.interp(mo, qmid, e) for e in np.eye(len(qmid))])      # month x quarter weights
 
     base, se = [], []
-    for x_m, t in zip(months, tau_m):
-        x = subject_x(pcfg, x_m, kind)
-        q = pd.Period(x_m, "M").asfreq("Q")
-        lp, s = H.predict(m, x, q)
-        base.append(lp - m["tau"][q] + t)
+    for x_m, wq in zip(months, mix):
+        lp, s = H.predict_mix(m, subject_x(pcfg, x_m, kind), wq)
+        base.append(lp)
         se.append(s)
     base, se = np.array(base), np.array(se)
 

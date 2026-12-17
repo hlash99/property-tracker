@@ -507,7 +507,7 @@ function renderProp(p,i){
       : `<p><b>Not yet testable:</b> pinning the line to the purchase price (and the ${M.half_life_years}-yr fade) can only be checked on nearby homes that sold twice, and the source lists just each home's latest sale (${rp.n||0} usable pair${rp.n===1?"":"s"}). Earlier sales are now kept between refreshes, so this check fills in as homes resell.</p>`; }
     $("#md-"+p.key).innerHTML=`<p>Fitted on <b>${M.n}</b> sales since ${esc(M.since)} (distance-weighted, robust). Typical error of a single sale vs the model: ±${Math.round((M.sigma||0)*100)}%. Effects (log points ≈ %): ${eff}. Size elasticity ${M.size_elasticity}.</p>${chk}
       <p>This home's own premium vs a typical home with its features: ${(p.anchors||[]).map(a=>`${esc(a.label)} ${mlabel(ts(a.date))}: ${money(a.value,p.ccy)} vs typical ${money(a.model_typical,p.ccy)} (${pct((a.value/a.model_typical-1)*100,0)})`).join("; ")}.
-      Peers (${esc(pe.label||"")}, ${pe.n||0} sales): ${pct((pe.premium||0)*100,1)}. The purchase premium fades toward the peer premium with a ${M.half_life_years}-yr half-life; now ${pct((M.resid_now||0)*100,1)}.</p>
+      Peers (${esc(pe.label||"")}, ${pe.n||0} sales): ${pct((Math.exp(pe.premium||0)-1)*100,1)}. The purchase premium fades toward the peer premium with a ${M.half_life_years}-yr half-life; now ${pct((Math.exp(M.resid_now||0)-1)*100,1)}.</p>
       <p>*“As this home, today” = the sale price adjusted by the model for every difference in features, moved to today with the local index, plus this home's premium.</p>`;
   } else {
     $("#md-"+p.key).innerHTML=M.html||"";
