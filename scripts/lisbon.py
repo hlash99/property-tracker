@@ -35,6 +35,25 @@ from ine import UA, _get, ine  # noqa: E402,F401  (stdlib-only; shared with the 
 SEED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "seed", "ine.json")
 SERIES = {"t3_parish": ("0012241", "parish", "3"), "appraisal": ("0012248", "municipality", "1")}
 
+# The Raspberry Pi's backup copy of the same two series: it publishes here when the Mac missed its week.
+BACKUP = "https://raw.githubusercontent.com/hlash99/lisbon-housing-figures/main/ine.json"
+
+
+def pick_seed(mac, pi):
+    """Per series, the copy that reaches further (or, reaching as far, was updated later). The Pi's copy is
+    only believed when it looks like the same series: right periods, and close to the Mac's latest figure."""
+    out = {}
+    for name in SERIES:
+        a, b = mac.get(name) or {}, pi.get(name) or {}
+        shape = r"\d{4}Q[1-4]" if name == "t3_parish" else r"\d{4}-(0[1-9]|1[0-2])"
+        ok = (isinstance(b, dict) and len(b) >= 8 and all(re.fullmatch(shape, k) and isinstance(v, (int, float)) and 100 < v < 50000 for k, v in b.items())
+              and (not a or abs(b[max(b)] / a[max(a)] - 1) < 0.25))
+        use_pi = ok and (not a or max(b) > max(a) or (max(b) == max(a) and b != a and str(pi.get("updated", "")) > str(mac.get("updated", ""))))
+        if a or use_pi:
+            out[name] = b if use_pi else a
+            out["from_" + name] = ("Pi backup " if use_pi else "seed ") + str((pi if use_pi else mac).get("updated", "?"))[:10]
+    return out
+
 
 def _now():
     return datetime.now(timezone.utc)
@@ -145,11 +164,17 @@ def value(pcfg, prev, STATUS, subj=None):
             seed = json.load(f)
     except Exception:
         pass
+    pi = {}
+    try:
+        pi = json.loads(_get(BACKUP, timeout=30))
+    except Exception:
+        pass                                                       # the backup is optional: the Mac's copy stands
+    seed = pick_seed(seed, pi if isinstance(pi, dict) else {})
     on_ci = bool(os.environ.get("GITHUB_ACTIONS"))
     for name, (v, geo, d) in SERIES.items():
         if on_ci and seed.get(name):                               # INE blocks runners: use the Mac's weekly copy
             inputs[name] = seed[name]
-            STATUS[f"{key}:ine_{name}"] = f"seed {seed.get('updated', '?')[:10]}, to {max(seed[name])}"
+            STATUS[f"{key}:ine_{name}"] = f"{seed['from_' + name]}, to {max(seed[name])}"
             continue
         try:
             inputs[name] = ine(v, cfg["ine"][geo], d)
